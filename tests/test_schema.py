@@ -21,6 +21,7 @@ from button_actions.schema import (
     expand_run_targets,
     mapping_title,
     name_from_title,
+    resolve_toggle_behavior,
 )
 
 
@@ -298,3 +299,90 @@ def test_non_toggle_steps_count_as_one_action_each():
     scene = {"service": "scene.turn_on", "target": {"entity_id": ["scene.a", "scene.b"]}}
     script = {"service": "script.x"}
     assert apply_delays([scene, script], 200) == [scene, _sleep(200), script]
+
+
+# -- toggle behavior (follow_first / group) ----------------------------------
+
+
+def _states(**on: "bool | None"):
+    """``is_on`` lookup for ``light.<name>``; unlisted entities have no state."""
+    return lambda entity_id: on.get(entity_id.split(".", 1)[1])
+
+
+def _turn(on: bool, *entity_ids: str) -> dict:
+    service = "homeassistant.turn_on" if on else "homeassistant.turn_off"
+    return {"service": service, "target": {"entity_id": list(entity_ids)}}
+
+
+@pytest.mark.parametrize("behavior", [None, "toggle"])
+def test_plain_toggle_is_untouched(behavior):
+    seq = _ha_toggle("light.a", "light.b")
+    assert resolve_toggle_behavior(seq, behavior, _states(a=True, b=False)) is seq
+
+
+def test_group_any_on_turns_only_the_lit_ones_off():
+    seq = _ha_toggle("light.a", "light.b", "light.c")
+    is_on = _states(a=False, b=True, c=True)
+    assert resolve_toggle_behavior(seq, "group", is_on) == [
+        _turn(False, "light.b", "light.c")
+    ]
+
+
+def test_group_all_off_turns_everything_on():
+    seq = _ha_toggle("light.a", "light.b")
+    assert resolve_toggle_behavior(seq, "group", _states(a=False, b=False)) == [
+        _turn(True, "light.a", "light.b")
+    ]
+
+
+def test_follow_first_on_turns_all_off_and_skips_the_ones_already_off():
+    seq = _ha_toggle("light.a", "light.b", "light.c")
+    is_on = _states(a=True, b=False, c=True)
+    assert resolve_toggle_behavior(seq, "follow_first", is_on) == [
+        _turn(False, "light.a", "light.c")
+    ]
+
+
+def test_follow_first_off_turns_all_on_even_if_others_are_on():
+    seq = _ha_toggle("light.a", "light.b", "light.c")
+    is_on = _states(a=False, b=True, c=False)
+    assert resolve_toggle_behavior(seq, "follow_first", is_on) == [
+        _turn(True, "light.a", "light.c")
+    ]
+
+
+def test_unknown_states_do_not_decide_but_are_still_commanded():
+    seq = _ha_toggle("light.a", "light.b", "light.c")
+    # a has no state: b (on) is the first known one -> all off; a is told too.
+    is_on = _states(b=True, c=False)
+    assert resolve_toggle_behavior(seq, "follow_first", is_on) == [
+        _turn(False, "light.a", "light.b")
+    ]
+    # Nothing known counts as "all off" -> everything on.
+    assert resolve_toggle_behavior(seq, "group", _states()) == [
+        _turn(True, "light.a", "light.b", "light.c")
+    ]
+
+
+def test_behavior_leaves_automations_and_other_steps_alone():
+    scene = {"service": "scene.turn_on", "target": {"entity_id": "scene.movie"}}
+    seq = expand_run_targets(_ha_toggle("light.a", "automation.x")) + [scene]
+    assert resolve_toggle_behavior(seq, "group", _states(a=True)) == [
+        _turn(False, "light.a"),
+        _one("automation.trigger", "automation.x"),
+        scene,
+    ]
+
+
+def test_skipped_targets_get_no_sleep():
+    seq = _ha_toggle("light.a", "light.b", "light.c", "light.d")
+    is_on = _states(a=True, b=False, c=True, d=True)
+    resolved = resolve_toggle_behavior(seq, "group", is_on)
+    off = "homeassistant.turn_off"
+    assert apply_delays(resolved, 300) == [
+        _one(off, "light.a"),
+        _sleep(300),
+        _one(off, "light.c"),
+        _sleep(300),
+        _one(off, "light.d"),
+    ]

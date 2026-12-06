@@ -26,6 +26,18 @@ CONF_SINGLE_CLICK_DELAY: Final = "single_click_delay"
 CONF_DOUBLE_CLICK_DELAY: Final = "double_click_delay"
 CONF_LONG_PRESS_DELAY: Final = "long_press_delay"
 
+# Optional per-gesture toggle behavior: how the toggled targets are switched
+# (see schema.resolve_toggle_behavior).
+CONF_SINGLE_CLICK_BEHAVIOR: Final = "single_click_behavior"
+CONF_DOUBLE_CLICK_BEHAVIOR: Final = "double_click_behavior"
+CONF_LONG_PRESS_BEHAVIOR: Final = "long_press_behavior"
+
+BEHAVIOR_TOGGLE: Final = "toggle"  # flip every target on its own
+BEHAVIOR_FOLLOW_FIRST: Final = "follow_first"  # first on -> all off, else all on
+BEHAVIOR_GROUP: Final = "group"  # any on -> all off, else all on
+BEHAVIORS: Final = (BEHAVIOR_TOGGLE, BEHAVIOR_FOLLOW_FIRST, BEHAVIOR_GROUP)
+DEFAULT_BEHAVIOR: Final = BEHAVIOR_TOGGLE
+
 # Input modes -----------------------------------------------------------------
 MODE_MOMENTARY: Final = "momentary"
 MODE_TOGGLE: Final = "toggle"

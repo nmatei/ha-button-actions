@@ -83,6 +83,8 @@ button_actions:
     long_press_action: [...]
     single_click_delay: 300     # optional sleep (ms) between actions, per gesture
                                 # (double_click_delay / long_press_delay too)
+    double_click_behavior: group  # optional: toggle (default) | follow_first | group
+                                # (single_click_behavior / long_press_behavior too)
 ```
 
 UI mirrors this; the guided form maps a target picker to a `homeassistant.toggle`
@@ -120,6 +122,19 @@ action. Events: `button_actions_gesture` with `{entity_id, gesture, name}`.
   `automation.trigger` steps into one step per target and inserts `delay`
   steps at runtime. With a delay set the `Script` runs in `restart` mode so a
   re-press mid-sequence starts over. Empty/0 leaves the sequence untouched.
+
+- **Toggle behavior** (`*_behavior`): `toggle` (default, key omitted) flips each
+  target; `follow_first` (first target on → all off, else all on) and `group`
+  (any on → all off, else all on) depend on the targets' state, so those
+  gestures get **no prebuilt `Script`**: `controller._run_dynamic` builds the
+  sequence on every press — `_expand_targets` (device/area → entities via the
+  registries; skips the trigger entity, automations, hidden/config/diagnostic
+  entities) → `schema.resolve_toggle_behavior` (pure; emits
+  `homeassistant.turn_on/turn_off` only for entities not already in the wanted
+  state, so skipped targets also cost no sleep) → `apply_delays` →
+  `cv.SCRIPT_SCHEMA`. A re-press stops the previous run and re-evaluates. The
+  stored action stays a single toggle (picker round-trips); the guided form
+  shows the behavior as a dropdown before each target picker.
 
 ## Development
 

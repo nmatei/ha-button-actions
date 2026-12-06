@@ -109,6 +109,7 @@ button_actions:
             - light.tapo_strip_1
             - light.tapo_strip_2
     single_click_delay: 300    # optional ms sleep between actions (see below)
+    single_click_behavior: group  # optional: toggle | follow_first | group (see below)
     double_click_action:       # optional
       - service: scene.turn_on
         target: { entity_id: scene.movie }
@@ -136,6 +137,7 @@ Tools → Actions) — no restart needed.
 | `physical_only` | `false` | Only react to physical presses; ignore changes triggered by a Home Assistant user or automation/script |
 | `single_click_action` / `double_click_action` / `long_press_action` | — | Action sequences to run |
 | `single_click_delay` / `double_click_delay` / `long_press_delay` | `0` | Sleep (ms) between that gesture's actions — each toggled target runs one by one. One number (`300`) = first action instantly, then 300 ms between each. A list (`"0,200,400"`) = sleep before the 1st, 2nd, 3rd action…, cycling from the start when there are more actions. Pressing again mid-sequence restarts it |
+| `single_click_behavior` / `double_click_behavior` / `long_press_behavior` | `toggle` | How that gesture's toggled targets are switched. `toggle` = each one flips on its own. `follow_first` = the first target decides: it's on → all off, otherwise all on. `group` = any target on → all off, otherwise all on. With `follow_first` / `group` the state is read when you press, targets already in the wanted state are skipped (no command, no sleep), and device/area targets are resolved to their entities |
 
 ## 📡 Events
 

@@ -6,6 +6,7 @@ single mapping pasted/edited as YAML), so both paths validate identically.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import voluptuous as vol
@@ -16,17 +17,23 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 from .const import (
+    BEHAVIOR_FOLLOW_FIRST,
+    BEHAVIOR_GROUP,
+    BEHAVIORS,
     CONF_CLICK_WINDOW,
     CONF_DOUBLE_CLICK_ACTION,
+    CONF_DOUBLE_CLICK_BEHAVIOR,
     CONF_DOUBLE_CLICK_DELAY,
     CONF_FIRE_EVENTS,
     CONF_LONG_PRESS_ACTION,
+    CONF_LONG_PRESS_BEHAVIOR,
     CONF_LONG_PRESS_DELAY,
     CONF_LONG_PRESS_TIME,
     CONF_MODE,
     CONF_NAME,
     CONF_PHYSICAL_ONLY,
     CONF_SINGLE_CLICK_ACTION,
+    CONF_SINGLE_CLICK_BEHAVIOR,
     CONF_SINGLE_CLICK_DELAY,
     CONF_TRANSITIONS_PER_CLICK,
     CONF_TRIGGER_ENTITY,
@@ -88,6 +95,9 @@ MAPPING_SCHEMA = vol.Schema(
         vol.Optional(CONF_SINGLE_CLICK_DELAY): delay_spec,
         vol.Optional(CONF_DOUBLE_CLICK_DELAY): delay_spec,
         vol.Optional(CONF_LONG_PRESS_DELAY): delay_spec,
+        vol.Optional(CONF_SINGLE_CLICK_BEHAVIOR): vol.In(BEHAVIORS),
+        vol.Optional(CONF_DOUBLE_CLICK_BEHAVIOR): vol.In(BEHAVIORS),
+        vol.Optional(CONF_LONG_PRESS_BEHAVIOR): vol.In(BEHAVIORS),
     }
 )
 
@@ -150,7 +160,71 @@ def delay_for(spec: "int | list[int]", index: int) -> int:
     return 0 if index == 0 else int(spec)
 
 
-_SPLIT_SERVICES = (*_TOGGLE_SERVICES, "automation.trigger")
+_TURN_ON = "homeassistant.turn_on"
+_TURN_OFF = "homeassistant.turn_off"
+
+
+def resolve_toggle_behavior(
+    sequence: object,
+    behavior: "str | None",
+    is_on: "Callable[[str], bool | None]",
+) -> object:
+    """Turn toggle steps into a coordinated on/off, per the gesture's behavior.
+
+    ``is_on(entity_id)`` reports the entity's *current* state: ``True`` / ``False``,
+    or ``None`` when it has no usable on/off state (unavailable, unknown, missing).
+    For every toggle step the direction is decided once for all its entities:
+
+    * ``follow_first`` — the first entity with a known state decides: it's on →
+      everything goes off, otherwise everything goes on.
+    * ``group`` — any entity on → everything goes off, otherwise everything on.
+
+    The step is then replaced by a ``homeassistant.turn_on`` / ``turn_off`` on
+    only the entities that aren't already there, so nothing is sent (and, with a
+    delay set, no time is slept) for targets that need no change. A step with
+    nothing left to change is dropped. Plain ``toggle`` (or no behavior), non-toggle
+    steps and steps without entity targets pass through untouched.
+    """
+    if behavior not in (BEHAVIOR_FOLLOW_FIRST, BEHAVIOR_GROUP):
+        return sequence
+    if not isinstance(sequence, list):
+        return sequence
+    resolved: list = []
+    for step in sequence:
+        target = step.get("target") if isinstance(step, dict) else None
+        service = (
+            step.get("service") or step.get("action") if isinstance(step, dict) else None
+        )
+        if service not in _TOGGLE_SERVICES or not isinstance(target, dict):
+            resolved.append(step)
+            continue
+        entities = target.get("entity_id")
+        if isinstance(entities, str):
+            entities = [entities]
+        if not entities:
+            resolved.append(step)
+            continue
+        states = {entity_id: is_on(entity_id) for entity_id in entities}
+        known = [state for state in states.values() if state is not None]
+        if behavior == BEHAVIOR_FOLLOW_FIRST:
+            turn_on = not (known[0] if known else False)
+        else:
+            turn_on = not any(known)
+        # Skip whatever is already in the wanted state. Entities with no known
+        # state are still commanded, so they follow along once they can.
+        pending = [e for e in entities if states[e] is not turn_on]
+        if not pending:
+            continue
+        new_step = {
+            key: value for key, value in step.items() if key not in ("service", "action")
+        }
+        new_step["service"] = _TURN_ON if turn_on else _TURN_OFF
+        new_step["target"] = {"entity_id": pending}
+        resolved.append(new_step)
+    return resolved
+
+
+_SPLIT_SERVICES = (*_TOGGLE_SERVICES, "automation.trigger", _TURN_ON, _TURN_OFF)
 
 
 def _split_targets(step: object) -> list:

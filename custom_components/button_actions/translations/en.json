@@ -19,14 +19,20 @@
           "long_press_time": "Long press time (ms)",
           "fire_events": "Also fire button_actions_gesture events",
           "physical_only": "Only react to physical presses (ignore changes made by HA users/automations)",
-          "single_click_targets": "Single click → toggle these",
+          "single_click_behavior": "Single click →",
+          "single_click_targets": "Single click → targets",
           "single_click_delay": "Single click → sleep between (ms)",
-          "double_click_targets": "Double click → toggle these",
+          "double_click_behavior": "Double click →",
+          "double_click_targets": "Double click → targets",
           "double_click_delay": "Double click → sleep between (ms)",
-          "long_press_targets": "Long press → toggle these",
+          "long_press_behavior": "Long press →",
+          "long_press_targets": "Long press → targets",
           "long_press_delay": "Long press → sleep between (ms)"
         },
         "data_description": {
+          "single_click_behavior": "How the targets below are switched. With the last two options, targets already in the wanted state are skipped (and so is their sleep).",
+          "double_click_behavior": "How the targets below are switched. With the last two options, targets already in the wanted state are skipped (and so is their sleep).",
+          "long_press_behavior": "How the targets below are switched. With the last two options, targets already in the wanted state are skipped (and so is their sleep).",
           "single_click_delay": "Empty or 0 = all at once. One number (e.g. 300) = pause between actions. A list (e.g. 0,200,400) = pause before the 1st, 2nd, 3rd action…, repeating from the start.",
           "double_click_delay": "Empty or 0 = all at once. One number (e.g. 300) = pause between actions. A list (e.g. 0,200,400) = pause before the 1st, 2nd, 3rd action…, repeating from the start.",
           "long_press_delay": "Empty or 0 = all at once. One number (e.g. 300) = pause between actions. A list (e.g. 0,200,400) = pause before the 1st, 2nd, 3rd action…, repeating from the start."
@@ -67,14 +73,20 @@
           "long_press_time": "Long press time (ms)",
           "fire_events": "Also fire button_actions_gesture events",
           "physical_only": "Only react to physical presses (ignore changes made by HA users/automations)",
-          "single_click_targets": "Single click → toggle these",
+          "single_click_behavior": "Single click →",
+          "single_click_targets": "Single click → targets",
           "single_click_delay": "Single click → sleep between (ms)",
-          "double_click_targets": "Double click → toggle these",
+          "double_click_behavior": "Double click →",
+          "double_click_targets": "Double click → targets",
           "double_click_delay": "Double click → sleep between (ms)",
-          "long_press_targets": "Long press → toggle these",
+          "long_press_behavior": "Long press →",
+          "long_press_targets": "Long press → targets",
           "long_press_delay": "Long press → sleep between (ms)"
         },
         "data_description": {
+          "single_click_behavior": "How the targets below are switched. With the last two options, targets already in the wanted state are skipped (and so is their sleep).",
+          "double_click_behavior": "How the targets below are switched. With the last two options, targets already in the wanted state are skipped (and so is their sleep).",
+          "long_press_behavior": "How the targets below are switched. With the last two options, targets already in the wanted state are skipped (and so is their sleep).",
           "single_click_delay": "Empty or 0 = all at once. One number (e.g. 300) = pause between actions. A list (e.g. 0,200,400) = pause before the 1st, 2nd, 3rd action…, repeating from the start.",
           "double_click_delay": "Empty or 0 = all at once. One number (e.g. 300) = pause between actions. A list (e.g. 0,200,400) = pause before the 1st, 2nd, 3rd action…, repeating from the start.",
           "long_press_delay": "Empty or 0 = all at once. One number (e.g. 300) = pause between actions. A list (e.g. 0,200,400) = pause before the 1st, 2nd, 3rd action…, repeating from the start."
@@ -94,6 +106,13 @@
     }
   },
   "selector": {
+    "toggle_behavior": {
+      "options": {
+        "toggle": "Toggle each one separately",
+        "follow_first": "Sync all to the first (first on → all off, otherwise all on)",
+        "group": "Toggle as a group (any on → all off, otherwise all on)"
+      }
+    },
     "mode": {
       "options": {
         "momentary": "Momentary (pulses back, 2 transitions per press)",

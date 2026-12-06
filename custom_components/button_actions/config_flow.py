@@ -30,19 +30,24 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 
 from .const import (
+    BEHAVIORS,
     CONF_CLICK_WINDOW,
     CONF_DOUBLE_CLICK_ACTION,
+    CONF_DOUBLE_CLICK_BEHAVIOR,
     CONF_DOUBLE_CLICK_DELAY,
     CONF_FIRE_EVENTS,
     CONF_LONG_PRESS_ACTION,
+    CONF_LONG_PRESS_BEHAVIOR,
     CONF_LONG_PRESS_DELAY,
     CONF_LONG_PRESS_TIME,
     CONF_MODE,
     CONF_NAME,
     CONF_PHYSICAL_ONLY,
     CONF_SINGLE_CLICK_ACTION,
+    CONF_SINGLE_CLICK_BEHAVIOR,
     CONF_SINGLE_CLICK_DELAY,
     CONF_TRIGGER_ENTITY,
+    DEFAULT_BEHAVIOR,
     DEFAULT_CLICK_WINDOW,
     DEFAULT_FIRE_EVENTS,
     DEFAULT_LONG_PRESS_TIME,
@@ -56,11 +61,27 @@ from .schema import MAPPING_SCHEMA, mapping_title
 # The single field that holds the whole mapping in the YAML step.
 CONF_CONFIG = "config"
 
-# (action key, UI-only target-picker key, sleep-between key) per gesture.
+# (action key, UI-only target-picker key, sleep-between key, toggle-behavior
+# key) per gesture.
 _GESTURES = (
-    (CONF_SINGLE_CLICK_ACTION, "single_click_targets", CONF_SINGLE_CLICK_DELAY),
-    (CONF_DOUBLE_CLICK_ACTION, "double_click_targets", CONF_DOUBLE_CLICK_DELAY),
-    (CONF_LONG_PRESS_ACTION, "long_press_targets", CONF_LONG_PRESS_DELAY),
+    (
+        CONF_SINGLE_CLICK_ACTION,
+        "single_click_targets",
+        CONF_SINGLE_CLICK_DELAY,
+        CONF_SINGLE_CLICK_BEHAVIOR,
+    ),
+    (
+        CONF_DOUBLE_CLICK_ACTION,
+        "double_click_targets",
+        CONF_DOUBLE_CLICK_DELAY,
+        CONF_DOUBLE_CLICK_BEHAVIOR,
+    ),
+    (
+        CONF_LONG_PRESS_ACTION,
+        "long_press_targets",
+        CONF_LONG_PRESS_DELAY,
+        CONF_LONG_PRESS_BEHAVIOR,
+    ),
 )
 
 # Services treated as a simple toggle for round-tripping to the target picker.
@@ -156,7 +177,18 @@ def _form_schema(defaults: dict[str, Any]) -> vol.Schema:
         ): selector.BooleanSelector(),
     }
 
-    for action_key, target_key, delay_key in _GESTURES:
+    for action_key, target_key, delay_key, behavior_key in _GESTURES:
+        # How this gesture's targets are switched: each on its own, all
+        # following the first, or as one group.
+        schema[
+            vol.Optional(behavior_key, default=d(behavior_key, DEFAULT_BEHAVIOR))
+        ] = selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(BEHAVIORS),
+                translation_key="toggle_behavior",
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        )
         target_default = defaults.get(target_key)
         if not _has_targets(target_default):
             target_default = _targets_from_action(defaults.get(action_key))
@@ -216,7 +248,7 @@ def _mapping_from_form(user_input: dict[str, Any], base: dict[str, Any]) -> dict
     if trigger:
         mapping[CONF_TRIGGER_ENTITY] = trigger
 
-    for action_key, target_key, delay_key in _GESTURES:
+    for action_key, target_key, delay_key, behavior_key in _GESTURES:
         delay = user_input.get(delay_key)
         if isinstance(delay, str):
             delay = delay.strip()
@@ -233,6 +265,10 @@ def _mapping_from_form(user_input: dict[str, Any], base: dict[str, Any]) -> dict
             # scripts, ...). A simple toggle that was shown in the picker and
             # then cleared is intentionally removed.
             mapping[action_key] = base[action_key]
+        behavior = user_input.get(behavior_key, base.get(behavior_key))
+        if action_key in mapping and behavior and behavior != DEFAULT_BEHAVIOR:
+            # The default is left out so plain-toggle mappings stay unchanged.
+            mapping[behavior_key] = behavior
 
     return MAPPING_SCHEMA(mapping)
 
