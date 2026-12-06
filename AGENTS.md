@@ -1,21 +1,11 @@
 # Button Actions — project guide
 
-## IDE rules sync
+## Agent instruction files
 
-This file is kept in sync with the Copilot instructions:
-
-| File | IDE |
-|---|---|
-| `CLAUDE.md` | Claude Code |
-| `.github/copilot-instructions.md` | GitHub Copilot |
-
-A `PostToolUse` hook (`.claude/settings.json` → `.claude/sync-rules-hook.sh`)
-copies whichever of these two files was just edited over the other, so they
-stay identical automatically. If you edit one outside Claude Code, run:
-
-```bash
-bash .claude/sync-rules.sh <path-to-the-file-you-edited>
-```
+`AGENTS.md` (this file) is the single source of truth for every coding agent.
+`CLAUDE.md` (`@AGENTS.md`) and `.github/copilot-instructions.md` are one-line
+pointers to it — keep them that way and write any new rule or correction
+here, never in the pointer files.
 
 ## What this is
 
